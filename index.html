@@ -36,6 +36,17 @@ h2{font-size:1.2rem}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--purple-deep);outline-offset:2px}
 
+/* install tip + who */
+.installtip{display:flex;gap:10px;align-items:center;background:var(--sky);color:#fff;border-radius:18px;padding:10px 10px 10px 14px;font-weight:700;font-size:.9rem;line-height:1.35}
+.installtip .x{flex:none;background:rgba(255,255,255,.25);color:#fff}
+.who{padding:4px 6px 4px 4px;border:0;cursor:pointer}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--purple);color:#fff;font:700 1rem var(--display)}
+.wholist{display:grid;gap:10px}
+.whorow{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;text-align:left;padding:8px 12px 8px 8px;border-radius:20px;border:2px solid var(--line);background:var(--panel)}
+.whorow .petbox{width:64px;margin:0;filter:none}
+.whorow b{display:block;font:600 1.1rem var(--display)}
+.whorow small{color:var(--muted);font-weight:700}
+.here{font:700 .75rem var(--display);color:var(--green);text-transform:uppercase;letter-spacing:.04em}
 /* top stats */
 .top{display:flex;gap:8px;justify-content:space-between}
 .chip{font:600 1.05rem var(--display);display:inline-flex;gap:6px;align-items:center;padding:7px 14px;border-radius:99px;background:var(--panel);box-shadow:var(--shadow)}
@@ -186,7 +197,12 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:99}
 </head>
 <body>
 <main>
+  <div class="installtip" id="installtip" hidden>
+    <span><b>Get the full-screen app:</b> tap <b>Share</b> <span aria-hidden="true">⬆️</span> then <b>Add to Home Screen</b>, and open Munch from its icon.</span>
+    <button type="button" class="x" id="tipclose" aria-label="Hide tip">✕</button>
+  </div>
   <div class="top">
+    <button type="button" class="chip who" id="who"><span class="av" id="whoinit">?</span></button>
     <span class="chip" id="streak">🔥 <b>0</b></span>
     <span class="chip" id="xp">⭐ <b>0</b></span>
     <span class="chip" id="waterchip">💧 <b>0</b>/8</span>
@@ -313,7 +329,8 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:99}
     <div class="sheet-head"><h2 id="wardtitle">Dress up</h2><button class="x" type="button" id="wardclose" aria-label="Close">✕</button></div>
     <p class="note" id="wardintro">Name your Italian greyhound and pick a look. You can change it any time.</p>
     <div class="wardstage" id="wardstage"><div class="petbox" id="wardpet"><img class="pet-body" alt=""><img class="pet-hat" alt=""></div></div>
-    <label class="f">Name <input id="wname" maxlength="16" required placeholder="e.g. Biscotti"></label>
+    <label class="f">Your name <input id="wowner" maxlength="20" required placeholder="e.g. Keagan" autocomplete="given-name"></label>
+    <label class="f">Pup's name <input id="wname" maxlength="16" required placeholder="e.g. Biscotti"></label>
     <h3>Coat</h3><div class="swatches" id="wcoats" role="group" aria-label="Coat colour"></div>
     <h3>Sweater</h3><div class="swatches" id="wsweaters" role="group" aria-label="Sweater colour"></div>
     <h3>Hat</h3><div class="hats" id="whats" role="group" aria-label="Hat"></div>
@@ -321,6 +338,15 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:99}
     <h3>Room</h3><div class="swatches" id="wrooms" role="group" aria-label="Room colour"></div>
     <button class="btn" type="submit" id="wardsave">Save look</button>
   </form>
+</dialog>
+
+<dialog id="whosheet" aria-labelledby="whotitle">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="whotitle">Who's eating?</h2><button class="x" type="button" id="whoclose" aria-label="Close">✕</button></div>
+    <div class="wholist" id="wholist"></div>
+    <button class="btn sky" type="button" id="addperson">+ Add a person</button>
+    <p class="note">Everyone gets their own pup, goals, food log and photos on this phone. Munch opens on whoever used it last.</p>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>

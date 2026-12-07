@@ -1,15 +1,26 @@
 const L = window.Logic;
 const $ = id => document.getElementById(id);
-const KEY = 'munch-v1', APIKEY = 'munch-apikey';
+const OLDKEY = 'munch-v1', PROFILES = 'munch-profiles', APIKEY = 'munch-apikey';
 
 const P = window.Pet;
 const ROOMS = { green: ['#d7ffb8', '#ffffff'], sky: ['#ddf4ff', '#ffffff'], purple: ['#f4e1ff', '#ffffff'], yellow: ['#fff4c2', '#ffffff'], red: ['#ffe0e0', '#ffffff'], orange: ['#ffeacc', '#ffffff'] };
-const DEFAULT = { pet: { name: 'Biscotti', coat: 'fawn', sweater: 'red', hat: 'chef', room: 'green' }, goal: 50, kcal: 2000, protein: 120, sound: true, onboarded: false, days: {} };
+const DEFAULT = { owner: '', pet: { name: 'Biscotti', coat: 'fawn', sweater: 'red', hat: 'chef', room: 'green' }, goal: 50, kcal: 2000, protein: 120, sound: true, onboarded: false, days: {} };
 
-// ---------- storage ----------
-const load = () => {
+// ---------- storage: one saved state per person, plus who used it last ----------
+const getJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const setJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const pkey = id => `munch-p-${id}`;
+let PR = getJSON(PROFILES);
+if (!PR?.list?.length) { // first run, or upgrading from the single-person version
+  PR = { last: 'p1', list: ['p1'] };
+  const old = getJSON(OLDKEY);
+  if (old && !getJSON(pkey('p1'))) setJSON(pkey('p1'), old);
+  setJSON(PROFILES, PR);
+}
+if (!PR.list.includes(PR.last)) PR.last = PR.list[0];
+const load = (id = PR.last) => {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    const s = getJSON(pkey(id)) || {};
     if (typeof s.pet === 'string') s.pet = { ...DEFAULT.pet, name: s.pet }; // from v1
     const pet = { ...DEFAULT.pet, ...s.pet };
     for (const [k, table] of [['coat', P.COATS], ['sweater', P.SWEATERS], ['room', ROOMS]]) if (!(pet[k] in table)) pet[k] = DEFAULT.pet[k];
@@ -17,7 +28,7 @@ const load = () => {
   } catch { return structuredClone(DEFAULT); }
 };
 let S = load();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const save = () => setJSON(pkey(PR.last), S);
 const apiKey = () => { try { return localStorage.getItem(APIKEY) || ''; } catch { return ''; } };
 
 const dbp = new Promise((ok, no) => {
@@ -109,6 +120,8 @@ const defaultType = () => { const h = new Date().getHours(); return h < 11 ? 'Br
 let lastMood, line;
 async function render() {
   const d = day(), xp = L.dayXp(d, S.protein), t = L.totals(d);
+  $('whoinit').textContent = (S.owner || '?').trim().charAt(0).toUpperCase();
+  $('who').setAttribute('aria-label', `${S.owner || 'Someone'} is using Munch. Switch person`);
   $('streak').querySelector('b').textContent = L.streak(S.days, today());
   $('xp').querySelector('b').textContent = xp;
   $('waterchip').querySelector('b').textContent = Math.min(d.water, L.WATER_MAX);
@@ -400,7 +413,7 @@ $('importfile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!data || typeof data.days !== 'object') throw new Error();
-    localStorage.setItem(KEY, JSON.stringify(data)); S = load(); lastMood = null; render();
+    setJSON(pkey(PR.last), data); S = load(); lastMood = null; render();
     $('backupnote').textContent = 'Backup restored.';
   } catch { $('backupnote').textContent = "That file isn't a Munch backup. Pick the .json file you saved."; }
 };
@@ -435,26 +448,68 @@ function openWardrobe(first) {
   $('wardtitle').textContent = first ? 'Meet your new food buddy' : `Dress up ${S.pet.name}`;
   $('wardintro').hidden = !first;
   $('wardxp').textContent = `${xp} XP earned · more hats unlock as you log`;
-  $('wname').value = first ? '' : S.pet.name;
+  $('wname').value = S.onboarded ? S.pet.name : '';
+  $('wowner').value = S.owner || '';
   $('wardsave').textContent = first ? "Let's eat" : 'Save look';
-  $('wardclose').hidden = first;
+  $('wardclose').hidden = first && PR.list.length === 1;
   draw();
   $('wardform').onsubmit = e => {
     e.preventDefault();
-    const name = $('wname').value.trim();
+    const owner = $('wowner').value.trim(), name = $('wname').value.trim();
+    if (!owner) { $('wowner').focus(); return; }
     if (!name) { $('wname').focus(); return; }
-    S.pet = { ...look, name }; if (first) S.onboarded = true; save();
+    S.owner = owner; S.pet = { ...look, name }; if (first) S.onboarded = true; save();
     $('wardrobe').close(); lastMood = null; render();
     const pet = $('petbox'); pet.classList.remove('bounce'); void pet.offsetWidth; pet.classList.add('bounce');
     if (first) { tune(FANFARE); confetti(); } else tune(DING);
   };
-  $('wardrobe').oncancel = e => { if (first) e.preventDefault(); };
+  $('wardrobe').oncancel = e => { e.preventDefault(); if (!$('wardclose').hidden) $('wardclose').click(); };
   $('wardrobe').showModal();
 }
 $('dressup').onclick = () => openWardrobe(false);
-$('wardclose').onclick = () => $('wardrobe').close();
+
+// ---------- who's eating? ----------
+function switchTo(id) {
+  PR.last = id; setJSON(PROFILES, PR);
+  S = load(id); lastMood = null; render();
+  if (!S.onboarded || !S.owner) openWardrobe(true);
+
+}
+function openWho() {
+  $('wholist').replaceChildren(...PR.list.map(id => {
+    const p = id === PR.last ? S : load(id);
+    const box = petBox(); drawPet(box, 'happy', p.pet);
+    const b = el('button', { type: 'button', className: 'whorow' }, box,
+      el('span', {}, el('b', { textContent: p.owner || 'New person' }), el('small', { textContent: `${p.pet.name} · 🔥 ${L.streak(p.days, today())}` })),
+      id === PR.last ? el('span', { className: 'here', textContent: 'Using now' }) : '');
+    b.onclick = () => { $('whosheet').close(); if (id !== PR.last) { switchTo(id); toast(`Hi ${load(id).owner || 'there'}! 👋`); } };
+    return b;
+  }));
+  $('whosheet').showModal();
+}
+$('who').onclick = openWho;
+$('whoclose').onclick = () => $('whosheet').close();
+$('addperson').onclick = () => {
+  const id = 'p' + Date.now().toString(36);
+  PR.prev = PR.last; PR.list.push(id); $('whosheet').close(); switchTo(id);
+};
+$('wardclose').onclick = () => {
+  $('wardrobe').close();
+  if (!S.onboarded) { // backed out of adding a new person: forget them
+    const gone = PR.last; PR.list = PR.list.filter(id => id !== gone);
+    try { localStorage.removeItem(pkey(gone)); } catch {}
+    switchTo(PR.list.includes(PR.prev) ? PR.prev : PR.list[0]);
+  }
+};
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastMood = null; render(); } });
 render();
-if (!S.onboarded) openWardrobe(true);
+if (!S.onboarded || !S.owner) openWardrobe(true);
+
+// In Safari (not opened from the Home Screen) show how to install, since only the installed app hides the address bar.
+const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+let hideTip = false; try { hideTip = !!sessionStorage.getItem('munch-hidetip'); } catch {}
+$('installtip').hidden = standalone || hideTip;
+$('tipclose').onclick = () => { $('installtip').hidden = true; try { sessionStorage.setItem('munch-hidetip', '1'); } catch {} };
+navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear saved data
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

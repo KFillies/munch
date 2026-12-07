@@ -1,5 +1,5 @@
 // Offline support: serve from cache, refresh the cache in the background.
-const CACHE = 'munch-v6';
+const CACHE = 'munch-v7';
 const FILES = ['./', 'index.html', 'logic.js', 'app.js', 'pet.js', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 // Pet art and fonts are cached the first time they load.
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

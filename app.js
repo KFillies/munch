@@ -60,9 +60,12 @@ const MEAL_EMOJI = { Breakfast: '🥣', Lunch: '🥪', Dinner: '🍝', Snack: '�
 // ---------- pet drawing ----------
 // Where a hat sits on each pose: head centre x, head top y, head width (fractions of the square image).
 const ANCHOR = {
-  happy: { cx: .5, top: .24, w: .5 }, hungry: { cx: .5, top: .24, w: .5 },
-  party: { cx: .5, top: .24, w: .5 }, sleepy: { cx: .5, top: .5, w: .4 },
+  happy: { cx: .5, top: .235, w: .46 }, hungry: { cx: .5, top: .235, w: .46 },
+  party: { cx: .5, top: .235, w: .44 }, sleepy: { cx: .44, top: .365, w: .44, rot: -6 },
 };
+// Per-hat size (s, x head width) and how far it sinks onto the head (dy).
+const HAT_FIT = { chef: { s: .95 }, bow: { s: .6, dy: .02, rot: 12 }, beanie: { s: 1.04, dy: .06 }, cap: { s: 1.02, dy: .05 },
+  flowers: { s: .98, dy: .03 }, party: { s: .5, rot: 8 }, crown: { s: .72, dy: .01 } };
 const looks = {};
 function petUrl(mood, coat, sweater) {
   const k = `${mood}|${coat}|${sweater}`;
@@ -88,9 +91,10 @@ function drawPet(box, mood, look = S.pet) {
   const a = ANCHOR[mood] || ANCHOR.happy;
   hat.hidden = !look.hat || look.hat === 'none';
   if (!hat.hidden) {
+    const f = HAT_FIT[look.hat] || {}, w = a.w * (f.s || 1);
     hat.onerror = () => { hat.hidden = true; };
     hat.src = `art/hat-${look.hat}.png`;
-    Object.assign(hat.style, { left: `${(a.cx - a.w / 2) * 100}%`, width: `${a.w * 100}%`, bottom: `${(1 - a.top) * 100}%`, rotate: `${a.rot || 0}deg` });
+    Object.assign(hat.style, { left: `${(a.cx - w / 2) * 100}%`, width: `${w * 100}%`, bottom: `${(1 - a.top - (f.dy || 0)) * 100}%`, rotate: `${(a.rot || 0) + (f.rot || 0)}deg` });
   }
 }
 const petBox = () => el('div', { className: 'petbox' }, el('img', { className: 'pet-body', alt: '' }), el('img', { className: 'pet-hat', alt: '' }));
